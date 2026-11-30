@@ -108,13 +108,13 @@ function SessionsTab({ online }: { online: boolean }) {
         empty={
           <Empty
             title="Nenhuma sessão ativa"
-            body={online ? 'Quando alguém entrar numa sala, a sessão aparece aqui com latência e tempo de jogo.' : 'O servidor está offline, então não há sessões para listar.'}
+            body={online ? 'Quando alguém entrar numa sala aprovada, a sessão aparece aqui com latência e controles.' : 'Nenhuma sessão pode ser iniciada enquanto o servidor estiver offline.'}
           />
         }
       />
       <div className="flex flex-wrap gap-2">
-        {['Passar o controle', 'Pausar transmissão', 'Encerrar todas'].map((a) => (
-          <button key={a} disabled className="rounded-lg border border-line px-4 py-2.5 text-sm text-dim">
+        {['Passar o controle', 'Pausar transmissão', 'Encerrar'].map((a) => (
+          <button key={a} disabled className="rounded-lg border border-line bg-ink-2 px-3.5 py-2 text-xs text-dim">
             {a}
           </button>
         ))}
@@ -126,7 +126,7 @@ function SessionsTab({ online }: { online: boolean }) {
 function RequestsTab({ online }: { online: boolean }) {
   return (
     <Table
-      cols={['Apelido', 'Jogo', 'Código', 'Recado', 'Pedido às', 'Decisão']}
+      cols={['Apelido', 'Jogo', 'Código', 'Recado', 'Ações']}
       empty={
         <Empty
           title="Fila vazia"
@@ -137,20 +137,77 @@ function RequestsTab({ online }: { online: boolean }) {
   )
 }
 
+interface CreatedRoom {
+  code: string
+  name: string
+  gameSlug: string
+  members: number
+  maxMembers: number
+}
+
 function RoomsTab({ online }: { online: boolean }) {
+  const [name, setName] = useState('')
+  const [gameSlug, setGameSlug] = useState(games[0]?.slug ?? 'gta-v')
+  const [maxMembers, setMaxMembers] = useState(4)
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [rooms, setRooms] = useState<CreatedRoom[]>([])
+  const [copiedCode, setCopiedCode] = useState<string | null>(null)
+
+  async function handleCreateRoom(e: React.FormEvent) {
+    e.preventDefault()
+    if (!online || creating) return
+    setCreating(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/rooms', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim() || 'Sala Privada',
+          gameSlug,
+          maxMembers,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error || 'Erro ao criar sala')
+      setRooms((prev) => [data, ...prev])
+      setName('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao criar sala no servidor.')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  function copyCode(code: string) {
+    navigator.clipboard?.writeText(code)
+    setCopiedCode(code)
+    setTimeout(() => setCopiedCode(null), 2000)
+  }
+
   return (
     <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">
-      <form className="rounded-2xl border border-line bg-panel/60 p-5" onSubmit={(e) => e.preventDefault()}>
+      <form className="rounded-2xl border border-line bg-panel/60 p-5" onSubmit={handleCreateRoom}>
         <h2 className="font-display text-xl font-bold">Nova sala privada</h2>
         <p className="mt-1 text-sm text-muted">O código de acesso é gerado pelo servidor ao criar a sala.</p>
-        <fieldset disabled={!online} className="mt-5 space-y-4 disabled:opacity-60">
+        <fieldset disabled={!online || creating} className="mt-5 space-y-4 disabled:opacity-60">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Nome da sala</span>
-            <input placeholder="Sexta do assalto" className="w-full rounded-lg border border-line bg-ink-2 px-3.5 py-3 outline-none placeholder:text-dim focus:border-signal/60" />
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Sexta do assalto"
+              className="w-full rounded-lg border border-line bg-ink-2 px-3.5 py-3 outline-none placeholder:text-dim focus:border-signal/60"
+            />
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Jogo</span>
-            <select className="w-full rounded-lg border border-line bg-ink-2 px-3.5 py-3 outline-none focus:border-signal/60">
+            <select
+              value={gameSlug}
+              onChange={(e) => setGameSlug(e.target.value)}
+              className="w-full rounded-lg border border-line bg-ink-2 px-3.5 py-3 outline-none focus:border-signal/60"
+            >
               {games.map((g) => (
                 <option key={g.slug} value={g.slug}>
                   {g.title}
@@ -160,20 +217,67 @@ function RoomsTab({ online }: { online: boolean }) {
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium">Máximo de pessoas</span>
-            <input type="number" min={1} max={8} defaultValue={4} className="w-full rounded-lg border border-line bg-ink-2 px-3.5 py-3 outline-none focus:border-signal/60" />
+            <input
+              type="number"
+              min={1}
+              max={8}
+              value={maxMembers}
+              onChange={(e) => setMaxMembers(Number(e.target.value) || 4)}
+              className="w-full rounded-lg border border-line bg-ink-2 px-3.5 py-3 outline-none focus:border-signal/60"
+            />
           </label>
-          <button type="submit" className="w-full rounded-xl bg-signal px-5 py-3.5 font-semibold text-ink disabled:bg-panel-2 disabled:text-dim">
-            {online ? 'Criar sala' : 'Requer servidor online'}
+          {error && <p className="font-mono text-xs text-danger">{error}</p>}
+          <button
+            type="submit"
+            className="w-full rounded-xl bg-signal px-5 py-3.5 font-semibold text-ink transition hover:brightness-105 disabled:bg-panel-2 disabled:text-dim"
+          >
+            {!online ? 'Requer servidor online' : creating ? 'Gerando código...' : 'Criar sala'}
           </button>
         </fieldset>
       </form>
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line p-8 text-center">
-        <IconKey width={26} height={26} className="mb-3 text-dim" />
-        <Empty title="Nenhuma sala criada" body="Salas criadas aparecem aqui com o código, quem está dentro e a opção de gerar um novo código." />
-      </div>
+
+      {rooms.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line p-8 text-center">
+          <IconKey width={26} height={26} className="mb-3 text-dim" />
+          <Empty title="Nenhuma sala criada" body="Salas criadas aparecem aqui com o código, quem está dentro e a opção de gerar um novo código." />
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {rooms.map((r) => {
+            const gameTitle = games.find((g) => g.slug === r.gameSlug)?.title ?? r.gameSlug
+            return (
+              <div key={r.code} className="rounded-2xl border border-signal/40 bg-panel/80 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-fg">{r.name}</p>
+                    <p className="text-xs text-muted">{gameTitle} · {r.members}/{r.maxMembers} vagas</p>
+                  </div>
+                  <span className="rounded-full bg-signal/15 px-2.5 py-1 font-mono text-[11px] font-semibold text-signal">
+                    ATIVA
+                  </span>
+                </div>
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-line bg-ink-2 px-4 py-3">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-dim">Código da sala</p>
+                    <p className="font-mono text-2xl font-bold tracking-widest text-signal">{r.code}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyCode(r.code)}
+                    className="rounded-lg border border-line bg-panel px-3.5 py-2 font-mono text-xs font-medium text-fg transition hover:border-signal"
+                  >
+                    {copiedCode === r.code ? 'Copiado!' : 'Copiar'}
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
+
 
 function HostTab() {
   const [hostIp, setHostIp] = useState('100.112.65.17:8080')
