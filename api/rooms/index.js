@@ -1,10 +1,11 @@
 globalThis.__guiliRooms = globalThis.__guiliRooms || new Map()
 
 function generateCode() {
-  const part1 = Math.floor(100 + Math.random() * 900)
-  const part2 = Math.floor(100 + Math.random() * 900)
-  return `${part1}-${part2}`
+  const chars = '23456789'
+  const pick = () => Array.from({ length: 3 }, () => chars[Math.floor(Math.random() * chars.length)]).join('')
+  return `${pick()}-${pick()}`
 }
+
 
 export default function handler(req, res) {
   res.setHeader('Content-Type', 'application/json')
