@@ -176,13 +176,25 @@ function RoomsTab({ online }: { online: boolean }) {
 }
 
 function HostTab() {
+  const [hostIp, setHostIp] = useState('100.112.65.17:8080')
   const [screenLocked, setScreenLocked] = useState(false)
   const [localMuted, setLocalMuted] = useState(false)
   const [lastCommand, setLastCommand] = useState<string | null>(null)
 
-  const triggerCommand = (action: HostCommandEvent['action'], label: string) => {
-    setLastCommand(`Comando enviado: ${label}`)
+  const triggerCommand = async (action: HostCommandEvent['action'], label: string) => {
     window.dispatchEvent(new CustomEvent('guili-host-cmd', { detail: { action } }))
+    const cleanHost = hostIp.trim().replace(/^https?:\/\//, '')
+    if (cleanHost) {
+      try {
+        await fetch(`http://${cleanHost}/cmd/${action}`, { mode: 'no-cors' })
+        setLastCommand(`Comando enviado (${cleanHost}): ${label}`)
+        return
+      } catch {
+        setLastCommand(`Falha ao alcançar ${cleanHost} (libere conteúdo não seguro no Chrome)`)
+        return
+      }
+    }
+    setLastCommand(`Comando enviado: ${label}`)
   }
 
   return (
@@ -200,7 +212,20 @@ function HostTab() {
           </div>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <div className="mt-5">
+          <label className="mb-1.5 block font-mono text-[11px] uppercase tracking-wider text-muted">
+            IP do Host (Tailscale / Rede Local)
+          </label>
+          <input
+            type="text"
+            value={hostIp}
+            onChange={(e) => setHostIp(e.target.value)}
+            placeholder="100.112.65.17:8080"
+            className="w-full rounded-xl border border-line bg-ink-2 px-3.5 py-2 font-mono text-xs text-fg outline-none focus:border-signal"
+          />
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => {
