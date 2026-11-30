@@ -1,0 +1,11 @@
+{
+  "name": "GUILI CLOUD",
+  "short_name": "GUILI",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c0e0d",
+  "theme_color": "#0c0e0d",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
