@@ -16,7 +16,11 @@ export function Room() {
   const [lookup, setLookup] = useState<Lookup>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [hostIp, setHostIp] = useState('100.112.65.17:8080')
+  const [streamLive, setStreamLive] = useState(false)
+  const [frameSrc, setFrameSrc] = useState('')
   const viewerRef = useRef<ViewerConnection | null>(null)
+  const stageBoxRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const onHostCmd = (e: Event) => {
@@ -46,6 +50,45 @@ export function Room() {
       alive = false
     }
   }, [code, attempt])
+
+  useEffect(() => {
+    if (lookup.kind !== 'found') {
+      setStreamLive(false)
+      setFrameSrc('')
+      return
+    }
+    const clean = hostIp.trim().replace(/^https?:\/\//, '')
+    if (!clean) return
+    setFrameSrc(`http://${clean}/f?t=${Date.now()}`)
+  }, [lookup.kind, hostIp])
+
+  function handleNextFrame() {
+    const clean = hostIp.trim().replace(/^https?:\/\//, '')
+    if (!clean) return
+    setStreamLive(true)
+    setTimeout(() => {
+      setFrameSrc(`http://${clean}/f?t=${Date.now()}`)
+    }, 45)
+  }
+
+  function handleFrameError() {
+    const clean = hostIp.trim().replace(/^https?:\/\//, '')
+    if (!clean) return
+    setStreamLive(false)
+    setTimeout(() => {
+      setFrameSrc(`http://${clean}/f?t=${Date.now()}`)
+    }, 600)
+  }
+
+  function toggleFullscreen() {
+    const el = stageBoxRef.current
+    if (!el) return
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {})
+    } else {
+      el.requestFullscreen().catch(() => {})
+    }
+  }
 
   const waitingReason =
     lookup.kind === 'loading'
@@ -88,12 +131,64 @@ export function Room() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
-          <StreamStage title={lookup.kind === 'found' ? lookup.room.name : 'sala privada'} waitingReason={waitingReason} />
+          {lookup.kind === 'found' && frameSrc ? (
+            <div ref={stageBoxRef} className="relative overflow-hidden rounded-2xl border border-line bg-ink-2">
+              <div className="flex items-center justify-between border-b border-line bg-panel/80 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${streamLive ? 'bg-signal animate-pulse' : 'bg-amber'}`} />
+                  <span className="font-mono text-xs text-fg">
+                    {streamLive ? 'AO VIVO · Motorola Edge 40' : 'Conectando ao host...'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  className="rounded-lg border border-line bg-ink-2 px-3 py-1 font-mono text-xs text-fg transition hover:border-signal"
+                >
+                  Tela cheia
+                </button>
+              </div>
+
+              <div className="relative flex min-h-[20rem] items-center justify-center bg-black sm:min-h-[26rem]">
+                <img
+                  src={frameSrc}
+                  alt="Transmissão ao vivo do jogo"
+                  onLoad={handleNextFrame}
+                  onError={handleFrameError}
+                  className={`max-h-[75vh] w-full object-contain ${streamLive ? 'opacity-100' : 'opacity-0'}`}
+                />
+                {!streamLive && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+                    <p className="font-display text-lg font-bold text-fg">Aguardando vídeo de {hostIp}</p>
+                    <p className="mt-1.5 max-w-sm text-xs text-muted">
+                      Inicie a captura no app Gili Cloud Host do Motorola Edge 40 com o Tailscale conectado.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <StreamStage title={lookup.kind === 'found' ? lookup.room.name : 'sala privada'} waitingReason={waitingReason} />
+          )}
+
+          <div className="rounded-xl border border-line bg-panel/60 p-4">
+            <label className="block font-mono text-[11px] uppercase tracking-wider text-dim">
+              IP do Host (Tailscale / Rede Local)
+            </label>
+            <input
+              type="text"
+              value={hostIp}
+              onChange={(e) => setHostIp(e.target.value)}
+              placeholder="100.112.65.17:8080"
+              className="mt-1.5 w-full rounded-lg border border-line bg-ink-2 px-3 py-2 font-mono text-xs text-fg outline-none focus:border-signal"
+            />
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               { k: 'Jogo', v: lookup.kind === 'found' ? lookup.room.gameSlug : '—' },
               { k: 'Pessoas na sala', v: lookup.kind === 'found' ? `${lookup.room.members}/${lookup.room.maxMembers}` : '—' },
-              { k: 'Seu papel', v: 'Espectador' },
+              { k: 'Seu papel', v: streamLive ? 'Jogador conectado' : 'Espectador' },
             ].map((s) => (
               <div key={s.k} className="rounded-xl border border-line bg-panel/60 px-4 py-3">
                 <p className="text-xs text-dim">{s.k}</p>
@@ -102,11 +197,11 @@ export function Room() {
             ))}
           </div>
           <button
-            disabled
-            className="w-full rounded-xl border border-line bg-panel-2 px-6 py-3.5 font-semibold text-dim sm:w-auto"
+            disabled={!streamLive}
+            className="w-full rounded-xl border border-line bg-panel-2 px-6 py-3.5 font-semibold text-fg transition hover:border-signal disabled:text-dim sm:w-auto"
             title="Disponível quando a transmissão estiver ativa"
           >
-            Pedir o controle
+            {streamLive ? 'Controle liberado na sessão' : 'Pedir o controle'}
           </button>
         </div>
         <DeviceDiagnostics />
