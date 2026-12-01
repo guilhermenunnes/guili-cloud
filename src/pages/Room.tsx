@@ -21,6 +21,8 @@ export function Room() {
   const [frameSrc, setFrameSrc] = useState('')
   const viewerRef = useRef<ViewerConnection | null>(null)
   const stageBoxRef = useRef<HTMLDivElement | null>(null)
+  const imgRef = useRef<HTMLImageElement | null>(null)
+  const gestureStart = useRef<{ x: number; y: number; time: number } | null>(null)
 
   useEffect(() => {
     const onHostCmd = (e: Event) => {
@@ -80,6 +82,35 @@ export function Room() {
     }, 600)
   }
 
+  function getNormalizedPoint(clientX: number, clientY: number) {
+    const img = imgRef.current
+    if (!img) return null
+    const rect = img.getBoundingClientRect()
+    if (!rect.width || !rect.height) return null
+    const x = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+    const y = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height))
+    return { x, y }
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLImageElement>) {
+    if (!streamLive) return
+    const pt = getNormalizedPoint(e.clientX, e.clientY)
+    if (!pt) return
+    gestureStart.current = { x: pt.x, y: pt.y, time: Date.now() }
+  }
+
+  function onPointerUp(e: React.PointerEvent<HTMLImageElement>) {
+    const start = gestureStart.current
+    gestureStart.current = null
+    if (!start || !streamLive) return
+    const end = getNormalizedPoint(e.clientX, e.clientY) ?? start
+    const duration = Math.min(1200, Math.max(40, Date.now() - start.time))
+    const clean = hostIp.trim().replace(/^https?:\/\//, '')
+    if (!clean) return
+    const url = `http://${clean}/cmd/touch?x1=${start.x.toFixed(4)}&y1=${start.y.toFixed(4)}&x2=${end.x.toFixed(4)}&y2=${end.y.toFixed(4)}&d=${duration}`
+    fetch(url, { mode: 'no-cors' }).catch(() => {})
+  }
+
   function toggleFullscreen() {
     const el = stageBoxRef.current
     if (!el) return
@@ -137,7 +168,7 @@ export function Room() {
                 <div className="flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full ${streamLive ? 'bg-signal animate-pulse' : 'bg-amber'}`} />
                   <span className="font-mono text-xs text-fg">
-                    {streamLive ? 'AO VIVO · Motorola Edge 40' : 'Conectando ao host...'}
+                    {streamLive ? 'AO VIVO · Toque remoto ativo' : 'Conectando ao host...'}
                   </span>
                 </div>
                 <button
@@ -151,11 +182,15 @@ export function Room() {
 
               <div className="relative flex min-h-[20rem] items-center justify-center bg-black sm:min-h-[26rem]">
                 <img
+                  ref={imgRef}
                   src={frameSrc}
                   alt="Transmissão ao vivo do jogo"
+                  draggable={false}
                   onLoad={handleNextFrame}
                   onError={handleFrameError}
-                  className={`max-h-[75vh] w-full object-contain ${streamLive ? 'opacity-100' : 'opacity-0'}`}
+                  onPointerDown={onPointerDown}
+                  onPointerUp={onPointerUp}
+                  className={`max-h-[75vh] w-full touch-none select-none object-contain ${streamLive ? 'cursor-pointer opacity-100' : 'opacity-0'}`}
                 />
                 {!streamLive && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
@@ -195,36 +230,3 @@ export function Room() {
                 <p className="mt-0.5 font-mono text-sm">{s.v}</p>
               </div>
             ))}
-          </div>
-          <button
-            disabled={!streamLive}
-            className="w-full rounded-xl border border-line bg-panel-2 px-6 py-3.5 font-semibold text-fg transition hover:border-signal disabled:text-dim sm:w-auto"
-            title="Disponível quando a transmissão estiver ativa"
-          >
-            {streamLive ? 'Controle liberado na sessão' : 'Pedir o controle'}
-          </button>
-        </div>
-        <DeviceDiagnostics />
-      </div>
-    </div>
-  )
-}
-
-function RoomStateChip({ lookup, onRetry }: { lookup: Lookup; onRetry: () => void }) {
-  if (lookup.kind === 'loading') return <span className="h-8 w-40 animate-pulse rounded-full bg-panel-2" aria-label="Verificando" />
-  const map = {
-    found: { label: 'Código válido', cls: 'border-signal/30 bg-signal/10 text-signal' },
-    unavailable: { label: 'Servidor offline', cls: 'border-danger/30 bg-danger/10 text-danger' },
-    invalid: { label: 'Código inválido', cls: 'border-amber/30 bg-amber/10 text-amber' },
-  }[lookup.kind]
-  return (
-    <div className="flex items-center gap-2">
-      <span className={`rounded-full border px-3 py-1 font-mono text-xs uppercase ${map.cls}`}>{map.label}</span>
-      {lookup.kind === 'unavailable' && (
-        <button onClick={onRetry} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:bg-panel-2 hover:text-fg">
-          <IconRefresh width={14} height={14} /> Tentar de novo
-        </button>
-      )}
-    </div>
-  )
-}
