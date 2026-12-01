@@ -5,7 +5,9 @@ import { formatRoomCode, normalizeRoomCode, validateRoomCode } from '../services
 import { StreamStage } from '../components/StreamStage'
 import { DeviceDiagnostics } from '../components/DeviceDiagnostics'
 import { IconCopy, IconRefresh } from '../components/Icons'
-import { ViewerConnection } from '../lib/streaming/viewer'
+import { ViewerConnection } from '../lib/streaming/viewer'import { TouchGamepad, type TouchAction } from '../components/TouchGamepad'
+import { TouchGamepad, type TouchAction } from '../components/TouchGamepad'
+
 import type { HostCommandEvent } from '../lib/streaming/types'
 
 type Lookup = { kind: 'loading' } | { kind: 'found'; room: RoomSummary } | { kind: 'unavailable'; message: string } | { kind: 'invalid'; message: string }
@@ -92,11 +94,16 @@ export function Room() {
     return { x, y }
   }
 
-  function sendTouch(x1: number, y1: number, x2: number, y2: number, duration = 80) {
+    function sendTouch(x1: number, y1: number, x2: number, y2: number, duration = 80) {
     const clean = hostIp.trim().replace(/^https?:\/\//, '')
     if (!clean || !streamLive) return
-    const url = `http://${clean}/cmd/touch?x1=${x1.toFixed(4)}&y1=${y1.toFixed(4)}&x2=${x2.toFixed(4)}&y2=${y2.toFixed(4)}&d=${duration}`
-    fetch(url, { mode: 'no-cors' }).catch(() => {})
+    const url = `http://${clean}/cmd/touch?x1=${x1.toFixed(4)}&y1=${y1.toFixed(4)}&x2=${x2.toFixed(4)}&y2=${y2.toFixed(4)}&d=${duration}&t=${Date.now()}`
+    const beacon = new Image()
+    beacon.src = url
+  }
+
+  function handleGamepadCommand(cmd: TouchAction) {
+    sendTouch(cmd.x1, cmd.y1, cmd.x2, cmd.y2, cmd.duration ?? 80)
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLImageElement>) {
@@ -115,15 +122,20 @@ export function Room() {
     sendTouch(start.x, start.y, end.x, end.y, duration)
   }
 
-  function toggleFullscreen() {
+  async function toggleFullscreen() {
     const el = stageBoxRef.current
     if (!el) return
     if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {})
+      try { screen.orientation?.unlock?.() } catch {}
+      await document.exitFullscreen().catch(() => {})
     } else {
-      el.requestFullscreen().catch(() => {})
+      await el.requestFullscreen().catch(() => {})
+      try {
+        await (screen.orientation as { lock?: (mode: string) => Promise<void> })?.lock?.('landscape')
+      } catch {}
     }
   }
+
 
   const waitingReason =
     lookup.kind === 'loading'
@@ -197,33 +209,8 @@ export function Room() {
                   className={`max-h-[75vh] w-full touch-none select-none object-contain ${streamLive ? 'cursor-pointer opacity-100' : 'opacity-0'}`}
                 />
 
-                {streamLive && (
-                  <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between">
-                    <button
-                      type="button"
-                      onPointerDown={() => sendTouch(0.18, 0.75, 0.18, 0.62, 300)}
-                      className="pointer-events-auto rounded-full border border-signal bg-black/65 px-5 py-4 font-mono text-xs font-bold text-signal active:scale-95"
-                    >
-                      ANDAR
-                    </button>
-                    <div className="pointer-events-auto flex flex-col gap-2">
-                      <button
-                        type="button"
-                        onPointerDown={() => sendTouch(0.86, 0.55, 0.86, 0.55, 80)}
-                        className="rounded-full border border-signal bg-black/65 px-4 py-3 font-mono text-xs font-bold text-signal active:scale-95"
-                      >
-                        PULAR
-                      </button>
-                      <button
-                        type="button"
-                        onPointerDown={() => sendTouch(0.86, 0.78, 0.86, 0.78, 100)}
-                        className="rounded-full border border-signal bg-black/65 px-5 py-4 font-mono text-xs font-bold text-signal active:scale-95"
-                      >
-                        AÇÃO
-                      </button>
-                    </div>
-                  </div>
-                )}
+                                {streamLive && <TouchGamepad onCommand={handleGamepadCommand} />}
+
 
                 {!streamLive && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
