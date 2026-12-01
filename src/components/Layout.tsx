@@ -13,10 +13,14 @@ const nav = [
 
 export function Layout() {
   const { pathname } = useLocation()
+  const isRoom = pathname.startsWith('/sala/')
+
+  
   useEffect(() => window.scrollTo(0, 0), [pathname])
 
   return (
     <div className="grain flex min-h-dvh flex-col">
+      {!isRoom && (
       <header className="sticky top-0 z-40 border-b border-line/70 bg-ink/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
           <NavLink to="/" aria-label="GUILI CLOUD — início">
@@ -41,11 +45,13 @@ export function Layout() {
           <StatusBadge />
         </div>
       </header>
+     )}
 
-      <main className="flex-1 pb-24 md:pb-0">
+      <main className={isRoom ? 'flex-1' : 'flex-1 pb-24 md:pb-0'}>
+
         <Outlet />
       </main>
-
+{!isRoom && (
       <footer className="hidden border-t border-line/70 md:block">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 font-mono text-xs text-dim">
           <span>GUILI CLOUD · host: Motorola Edge 40</span>
@@ -76,6 +82,7 @@ export function Layout() {
           ))}
         </div>
       </nav>
+      )}
     </div>
   )
 }
