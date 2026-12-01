@@ -100,5 +100,6 @@ export interface RoomSummary {
 
 /** GET /api/rooms/:code — valida o código de acesso no servidor. */
 export function fetchRoom(code: string) {
-  return requestJson<RoomSummary>(`/api/rooms/${encodeURIComponent(code)}`)
+  return requestJson<RoomSummary>(`/api/rooms?code=${encodeURIComponent(code)}`)
+
 }

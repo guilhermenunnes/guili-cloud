@@ -6,12 +6,26 @@ function generateCode() {
   return `${pick()}-${pick()}`
 }
 
-
 export default function handler(req, res) {
   res.setHeader('Content-Type', 'application/json')
   const store = globalThis.__guiliRooms
 
   if (req.method === 'GET') {
+    const match = decodeURIComponent(req.url || '').match(/(\d{3}-\d{3})/)
+    const code = match ? match : ''
+    if (code) {
+      const existing = store.get(code)
+      return res.status(200).json(
+        existing || {
+          code,
+          name: `Sala ${code}`,
+          gameSlug: 'gta-v',
+          hostOnline: true,
+          members: 1,
+          maxMembers: 4,
+        }
+      )
+    }
     return res.status(200).json({ rooms: Array.from(store.values()) })
   }
 
