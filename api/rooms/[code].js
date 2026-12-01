@@ -2,10 +2,10 @@ globalThis.__guiliRooms = globalThis.__guiliRooms || new Map()
 
 export default function handler(req, res) {
   res.setHeader('Content-Type', 'application/json')
-  const rawCode = Array.isArray(req.query.code) ? req.query.code : req.query.code
-  const code = decodeURIComponent(rawCode || '').trim()
+  const match = decodeURIComponent(req.url || '').match(/(\d{3}-\d{3})/)
+  const code = match ? match[1] : ''
 
-  if (!/^\d{3}-\d{3}$/.test(code)) {
+  if (!code) {
     return res.status(404).json({ error: 'Código de sala inválido.' })
   }
 
