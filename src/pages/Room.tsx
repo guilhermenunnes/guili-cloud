@@ -92,6 +92,13 @@ export function Room() {
     return { x, y }
   }
 
+  function sendTouch(x1: number, y1: number, x2: number, y2: number, duration = 80) {
+    const clean = hostIp.trim().replace(/^https?:\/\//, '')
+    if (!clean || !streamLive) return
+    const url = `http://${clean}/cmd/touch?x1=${x1.toFixed(4)}&y1=${y1.toFixed(4)}&x2=${x2.toFixed(4)}&y2=${y2.toFixed(4)}&d=${duration}`
+    fetch(url, { mode: 'no-cors' }).catch(() => {})
+  }
+
   function onPointerDown(e: React.PointerEvent<HTMLImageElement>) {
     if (!streamLive) return
     const pt = getNormalizedPoint(e.clientX, e.clientY)
@@ -105,10 +112,7 @@ export function Room() {
     if (!start || !streamLive) return
     const end = getNormalizedPoint(e.clientX, e.clientY) ?? start
     const duration = Math.min(1200, Math.max(40, Date.now() - start.time))
-    const clean = hostIp.trim().replace(/^https?:\/\//, '')
-    if (!clean) return
-    const url = `http://${clean}/cmd/touch?x1=${start.x.toFixed(4)}&y1=${start.y.toFixed(4)}&x2=${end.x.toFixed(4)}&y2=${end.y.toFixed(4)}&d=${duration}`
-    fetch(url, { mode: 'no-cors' }).catch(() => {})
+    sendTouch(start.x, start.y, end.x, end.y, duration)
   }
 
   function toggleFullscreen() {
@@ -168,7 +172,7 @@ export function Room() {
                 <div className="flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full ${streamLive ? 'bg-signal animate-pulse' : 'bg-amber'}`} />
                   <span className="font-mono text-xs text-fg">
-                    {streamLive ? 'AO VIVO · Toque remoto ativo' : 'Conectando ao host...'}
+                    {streamLive ? 'AO VIVO · Toque e botões ativos' : 'Conectando ao host...'}
                   </span>
                 </div>
                 <button
@@ -192,11 +196,39 @@ export function Room() {
                   onPointerUp={onPointerUp}
                   className={`max-h-[75vh] w-full touch-none select-none object-contain ${streamLive ? 'cursor-pointer opacity-100' : 'opacity-0'}`}
                 />
+
+                {streamLive && (
+                  <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-end justify-between">
+                    <button
+                      type="button"
+                      onPointerDown={() => sendTouch(0.18, 0.75, 0.18, 0.62, 300)}
+                      className="pointer-events-auto rounded-full border border-signal bg-black/65 px-5 py-4 font-mono text-xs font-bold text-signal active:scale-95"
+                    >
+                      ANDAR
+                    </button>
+                    <div className="pointer-events-auto flex flex-col gap-2">
+                      <button
+                        type="button"
+                        onPointerDown={() => sendTouch(0.86, 0.55, 0.86, 0.55, 80)}
+                        className="rounded-full border border-signal bg-black/65 px-4 py-3 font-mono text-xs font-bold text-signal active:scale-95"
+                      >
+                        PULAR
+                      </button>
+                      <button
+                        type="button"
+                        onPointerDown={() => sendTouch(0.86, 0.78, 0.86, 0.78, 100)}
+                        className="rounded-full border border-signal bg-black/65 px-5 py-4 font-mono text-xs font-bold text-signal active:scale-95"
+                      >
+                        AÇÃO
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {!streamLive && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
                     <p className="font-display text-lg font-bold text-fg">Aguardando vídeo de {hostIp}</p>
-                    <p className="mt-1.5 max-w-sm text-xs text-muted">
-                      Inicie a captura no app Gili Cloud Host do Motorola Edge 40 com o Tailscale conectado.
+                    <p className="mt-1.5 max-w-sm text-xs text-muted">                      Inicie a captura no app Gili Cloud Host do Motorola Edge 40 com o Tailscale conectado.
                     </p>
                   </div>
                 )}
@@ -230,3 +262,38 @@ export function Room() {
                 <p className="mt-0.5 font-mono text-sm">{s.v}</p>
               </div>
             ))}
+          </div>
+          <button
+            disabled={!streamLive}
+            className="w-full rounded-xl border border-line bg-panel-2 px-6 py-3.5 font-semibold text-fg transition hover:border-signal disabled:text-dim sm:w-auto"
+            title="Disponível quando a transmissão estiver ativa"
+          >
+            {streamLive ? 'Toque e botões ativados' : 'Pedir o controle'}
+          </button>
+        </div>
+        <DeviceDiagnostics />
+      </div>
+    </div>
+  )
+}
+
+function RoomStateChip({ lookup, onRetry }: { lookup: Lookup; onRetry: () => void }) {
+  if (lookup.kind === 'loading') return <span className="h-8 w-40 animate-pulse rounded-full bg-panel-2" aria-label="Verificando" />
+  const map = {
+    found: { label: 'Código válido', cls: 'border-signal/30 bg-signal/10 text-signal' },
+    unavailable: { label: 'Servidor offline', cls: 'border-danger/30 bg-danger/10 text-danger' },
+    invalid: { label: 'Código inválido', cls: 'border-amber/30 bg-amber/10 text-amber' },
+  }[lookup.kind]
+  return (
+    <div className="flex items-center gap-2">
+      <span className={`rounded-full border px-3 py-1 font-mono text-xs uppercase ${map.cls}`}>{map.label}</span>
+      {lookup.kind === 'unavailable' && (
+        <button onClick={onRetry} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:bg-panel-2 hover:text-fg">
+          <IconRefresh width={14} height={14} /> Tentar de novo
+        </button>
+      )}
+    </div>
+  )
+}
+
+
