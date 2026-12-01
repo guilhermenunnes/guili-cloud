@@ -180,7 +180,7 @@ export function Room() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           {lookup.kind === 'found' && frameSrc ? (
-            <div ref={stageBoxRef} className="relative overflow-hidden rounded-2xl border border-line bg-ink-2">
+           <div ref={stageBoxRef} className="relative flex h-[72vh] flex-col overflow-hidden rounded-2xl border border-line bg-black fullscreen:h-dvh fullscreen:w-screen fullscreen:rounded-none fullscreen:border-0">
               <div className="flex items-center justify-between border-b border-line bg-panel/80 px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full ${streamLive ? 'bg-signal animate-pulse' : 'bg-amber'}`} />
@@ -196,8 +196,7 @@ export function Room() {
                   Tela cheia
                 </button>
               </div>
-
-              <div className="relative flex min-h-[20rem] items-center justify-center bg-black sm:min-h-[26rem]">
+                            <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
                 <img
                   ref={imgRef}
                   src={frameSrc}
@@ -207,8 +206,9 @@ export function Room() {
                   onError={handleFrameError}
                   onPointerDown={onPointerDown}
                   onPointerUp={onPointerUp}
-                  className={`max-h-[75vh] w-full touch-none select-none object-contain ${streamLive ? 'cursor-pointer opacity-100' : 'opacity-0'}`}
+                  className={`h-full max-h-full w-full touch-none select-none object-contain ${streamLive ? 'cursor-pointer opacity-100' : 'opacity-0'}`}
                 />
+
 
                                 {streamLive && <TouchGamepad onCommand={handleGamepadCommand} />}
 
