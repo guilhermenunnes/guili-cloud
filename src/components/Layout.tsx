@@ -13,7 +13,8 @@ const nav = [
 
 export function Layout() {
   const { pathname } = useLocation()
-  const isRoom = pathname.startsWith('/sala/')
+const isRoom = pathname.startsWith('/salas/')
+
 
   
   useEffect(() => window.scrollTo(0, 0), [pathname])
