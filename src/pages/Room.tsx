@@ -5,7 +5,8 @@ import { formatRoomCode, normalizeRoomCode, validateRoomCode } from '../services
 import { StreamStage } from '../components/StreamStage'
 import { DeviceDiagnostics } from '../components/DeviceDiagnostics'
 import { IconCopy, IconRefresh } from '../components/Icons'
-import { ViewerConnection } from '../lib/streaming/viewer'import { TouchGamepad, type TouchAction } from '../components/TouchGamepad'
+import { ViewerConnection } from '../lib/streaming/viewer'
+
 import { TouchGamepad, type TouchAction } from '../components/TouchGamepad'
 
 import type { HostCommandEvent } from '../lib/streaming/types'
