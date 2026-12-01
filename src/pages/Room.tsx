@@ -180,8 +180,8 @@ export function Room() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           {lookup.kind === 'found' && frameSrc ? (
-           <div ref={stageBoxRef} className="relative flex h-[72vh] flex-col overflow-hidden rounded-2xl border border-line bg-black fullscreen:h-dvh fullscreen:w-screen fullscreen:rounded-none fullscreen:border-0">
-              <div className="flex items-center justify-between border-b border-line bg-panel/80 px-4 py-2.5">
+           <div ref={stageBoxRef} className="relative flex h-[78dvh] flex-col overflow-hidden rounded-2xl border border-line bg-black fullscreen:fixed fullscreen:inset-0 fullscreen:z-50 fullscreen:h-dvh fullscreen:w-screen fullscreen:rounded-none fullscreen:border-0">
+              <div className="pointer-events-none absolute inset-x-3 top-2 z-20 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full ${streamLive ? 'bg-signal animate-pulse' : 'bg-amber'}`} />
                   <span className="font-mono text-xs text-fg">
@@ -191,7 +191,7 @@ export function Room() {
                 <button
                   type="button"
                   onClick={toggleFullscreen}
-                  className="rounded-lg border border-line bg-ink-2 px-3 py-1 font-mono text-xs text-fg transition hover:border-signal"
+                  className="pointer-events-auto rounded-lg border border-line bg-ink-2/80 px-3 py-1 font-mono text-xs text-fg backdrop-blur-sm transition hover:border-signal"
                 >
                   Tela cheia
                 </button>
